@@ -3,7 +3,11 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 
-const SLOTS = ["Your audio twin profile", "How you're connected", "Song from your twin's library"];
+const SLOTS = [
+  { label: "Your audio twin profile", sample: "/images/twin-profile.jpeg" },
+  { label: "How you're connected", sample: "/images/connected.jpeg" },
+  { label: "Song from your twin's library", sample: "/images/twin-library.jpeg" },
+] as const;
 const list = (s: string) => s.split(/[,\n]/).map((x) => x.trim()).filter(Boolean);
 const empty = { city: "", age: "", starSign: "", joinedSpotify: "", listensAt: "", artists: "", genres: "", songs: "" };
 
@@ -21,6 +25,7 @@ export default function Home() {
   const [discoverable, setDiscoverable] = useState(true);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
+  const [sample, setSample] = useState<{ label: string; sample: string } | null>(null);
   const [code, setCode] = useState("");
   useEffect(() => {
     try {
@@ -30,6 +35,12 @@ export default function Home() {
       // Ignore storage errors
     }
   }, []);
+  useEffect(() => {
+    if (!sample) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setSample(null);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [sample]);
   const set = (k: keyof typeof empty) => (e: React.ChangeEvent<any>) => setD({ ...d, [k]: e.target.value });
 
   async function analyze() {
@@ -76,12 +87,48 @@ export default function Home() {
         <h2 className="pt-6 text-3xl font-extrabold">Add your screenshots</h2>
         <p className="text-sm text-white/70">In Spotify Wrapped, open your Audio Twin story and screenshot these 3 screens. We only extract your music data — screenshots are never stored.</p>
         {SLOTS.map((s, i) => (
-          <label key={s} className="flex cursor-pointer items-center gap-4 rounded-lg bg-card p-4 hover:bg-hover">
-            <span className={`grid h-12 w-12 place-items-center rounded-md text-xl ${files[i] ? "bg-sp text-black" : "bg-hover"}`}>{files[i] ? "✓" : i + 1}</span>
-            <span className="flex-1"><b className="block">{s}</b><span className="text-xs text-white/60">{files[i]?.name ?? "Tap to choose image"}</span></span>
-            <input type="file" accept="image/*" hidden onChange={(e) => setFiles(files.map((f, j) => (j === i ? e.target.files?.[0] ?? null : f)))} />
-          </label>
+          <div key={s.label} className="flex items-center gap-3 rounded-lg bg-card p-4 hover:bg-hover">
+            <label className="flex flex-1 cursor-pointer items-center gap-4">
+              <span className={`grid h-12 w-12 shrink-0 place-items-center rounded-md text-xl ${files[i] ? "bg-sp text-black" : "bg-hover"}`}>{files[i] ? "✓" : i + 1}</span>
+              <span className="flex-1"><b className="block">{s.label}</b><span className="text-xs text-white/60">{files[i]?.name ?? "Tap to choose image"}</span></span>
+              <input type="file" accept="image/*" hidden onChange={(e) => setFiles(files.map((f, j) => (j === i ? e.target.files?.[0] ?? null : f)))} />
+            </label>
+            <button
+              type="button"
+              aria-label={`See example for ${s.label}`}
+              title="See sample screenshot"
+              onClick={() => setSample(s)}
+              className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-white/25 text-xs font-bold text-white/80 transition hover:border-sp hover:text-sp"
+            >
+              i
+            </button>
+          </div>
         ))}
+        {sample && (
+          <div
+            className="fixed inset-0 z-50 grid place-items-center bg-black/80 p-4 backdrop-blur-sm"
+            onClick={() => setSample(null)}
+          >
+            <div
+              className="w-full max-w-sm space-y-3 rounded-2xl bg-card p-4 ring-1 ring-white/10"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-sm font-bold">{sample.label}</p>
+                <button
+                  type="button"
+                  aria-label="Close sample"
+                  onClick={() => setSample(null)}
+                  className="grid h-7 w-7 place-items-center rounded-full bg-hover text-xs text-white/80 hover:text-white"
+                >
+                  ✕
+                </button>
+              </div>
+              <img src={sample.sample} alt={`Sample screenshot for ${sample.label}`} className="mx-auto max-h-[70vh] w-auto rounded-lg object-contain" />
+              <p className="text-center text-xs text-white/50">Example Spotify Wrapped Audio Twin screen</p>
+            </div>
+          </div>
+        )}
         {err && <p className="text-sm text-red-400">{err}</p>}
         <div className="flex gap-3">
           <button className="btn" disabled={busy || !files.some(Boolean)} onClick={analyze}>{busy ? "Reading your screenshots…" : "Continue"}</button>
