@@ -1,0 +1,8 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+body { background: linear-gradient(180deg, #1f3d2b 0%, #121212 320px) no-repeat #121212; color: #fff; min-height: 100vh; }
+.btn { @apply rounded-full bg-sp px-8 py-3 font-bold text-black transition hover:scale-105 hover:bg-[#1ed760] disabled:opacity-50 disabled:hover:scale-100; }
+.btn-ghost { @apply rounded-full border border-white/30 px-6 py-3 font-bold transition hover:scale-105 hover:border-white; }
+.input { @apply w-full rounded-md bg-hover px-4 py-3 text-sm outline-none ring-1 ring-transparent focus:ring-white; }
+.chip { @apply rounded-full bg-hover px-3 py-1 text-sm; }
