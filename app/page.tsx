@@ -11,6 +11,33 @@ const SLOTS = [
 const list = (s: string) => s.split(/[,\n]/).map((x) => x.trim()).filter(Boolean);
 const empty = { city: "", age: "", starSign: "", joinedSpotify: "", listensAt: "", artists: "", genres: "", songs: "" };
 
+async function compressImage(file: File, maxWidth = 1000, quality = 0.82): Promise<Blob | File> {
+  try {
+    const url = URL.createObjectURL(file);
+    try {
+      const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+        const el = new Image();
+        el.onload = () => resolve(el);
+        el.onerror = reject;
+        el.src = url;
+      });
+      const scale = img.width > maxWidth ? maxWidth / img.width : 1;
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(img.width * scale));
+      canvas.height = Math.max(1, Math.round(img.height * scale));
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return file;
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", quality));
+      return blob ?? file;
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  } catch {
+    return file;
+  }
+}
+
 function Field({ label, ...p }: { label: string } & React.InputHTMLAttributes<HTMLInputElement>) {
   return <label className="block text-xs font-semibold text-white/70">{label}<input {...p} className="input mt-1" /></label>;
 }
@@ -44,28 +71,69 @@ export default function Home() {
   const set = (k: keyof typeof empty) => (e: React.ChangeEvent<any>) => setD({ ...d, [k]: e.target.value });
 
   async function analyze() {
-    setBusy(true); setErr("");
-    const fd = new FormData();
-    files.forEach((f) => f && fd.append("files", f));
-    const r = await fetch("/api/extract", { method: "POST", body: fd });
-    const j = await r.json();
-    setBusy(false);
-    if (!r.ok) setErr(j.error);
-    else setD({ ...empty, ...j, age: j.age ? String(j.age) : "", artists: (j.artists ?? []).join(", "), genres: (j.genres ?? []).join(", "), songs: (j.songs ?? []).join("\n") });
-    setStep("review");
+    setBusy(true);
+    setErr("");
+    try {
+      const fd = new FormData();
+      const selected = files.filter((f): f is File => Boolean(f));
+      const compressed = await Promise.all(selected.map((f) => compressImage(f)));
+      compressed.forEach((blob, idx) => fd.append("files", blob, `screenshot-${idx + 1}.jpg`));
+      const r = await fetch("/api/extract", { method: "POST", body: fd });
+      const j = await r.json().catch(() => null);
+      if (!r.ok || !j) {
+        setErr(j?.error ?? (r.status === 413 ? "Screenshots were too large. Please try smaller images or fill manually." : "Couldn't read those screenshots. You can fill the details in manually."));
+      } else {
+        setD({
+          ...empty,
+          ...j,
+          age: j.age ? String(j.age) : "",
+          artists: (j.artists ?? []).join(", "),
+          genres: (j.genres ?? []).join(", "),
+          songs: (j.songs ?? []).join("\n"),
+        });
+      }
+      setStep("review");
+    } catch {
+      setErr("Network error while reading screenshots. Please try again or fill manually.");
+      setStep("review");
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function register() {
-    setBusy(true); setErr("");
-    const r = await fetch("/api/register", {
-      method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ displayName: name, instagramId, discoverable, city: d.city, age: d.age ? Number(d.age) : null, starSign: d.starSign,
-        joinedSpotify: d.joinedSpotify, listensAt: d.listensAt, artists: list(d.artists), genres: list(d.genres), songs: list(d.songs) }),
-    });
-    const j = await r.json();
-    if (!r.ok) { setBusy(false); setErr(j.error); return; }
-    try { localStorage.setItem("spotify_twin_code", j.code); } catch { /* ignore */ }
-    router.push(`/twin/${j.code}`);
+    setBusy(true);
+    setErr("");
+    try {
+      const r = await fetch("/api/register", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          displayName: name,
+          instagramId,
+          discoverable,
+          city: d.city,
+          age: d.age ? Number(d.age) : null,
+          starSign: d.starSign,
+          joinedSpotify: d.joinedSpotify,
+          listensAt: d.listensAt,
+          artists: list(d.artists),
+          genres: list(d.genres),
+          songs: list(d.songs),
+        }),
+      });
+      const j = await r.json().catch(() => null);
+      if (!r.ok || !j?.code) {
+        setBusy(false);
+        setErr(j?.error ?? "Couldn't save your profile. Please try again.");
+        return;
+      }
+      try { localStorage.setItem("spotify_twin_code", j.code); } catch { /* ignore */ }
+      router.push(`/twin/${j.code}`);
+    } catch {
+      setBusy(false);
+      setErr("Network error while saving your profile. Please try again.");
+    }
   }
 
   return (
@@ -115,6 +183,7 @@ export default function Home() {
       {step === "review" && (<>
         <h2 className="pt-6 text-3xl font-extrabold">Check your details</h2>
         <p className="text-sm text-white/70">AI can make mistakes. Fix anything that looks off.</p>
+        {err && <p className="rounded-lg bg-red-500/10 p-3 text-sm text-red-400">{err}</p>}
         <div className="grid grid-cols-2 gap-3">
           <Field label="City" value={d.city} onChange={set("city")} />
           <Field label="Age" type="number" value={d.age} onChange={set("age")} />
