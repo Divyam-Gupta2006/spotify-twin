@@ -69,7 +69,8 @@ export default function Home() {
   }
 
   return (
-    <motion.div key={step} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="space-y-6">
+    <>
+      <motion.div key={step} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="space-y-6">
       {step === "home" && (<>
         <h1 className="pt-10 text-5xl font-extrabold leading-tight">Your music taste has a <span className="text-sp">twin.</span> Find them.</h1>
         <p className="text-white/70">Upload your three Wrapped Audio Twin screenshots. No Spotify login, and screenshots are never stored.</p>
@@ -88,47 +89,22 @@ export default function Home() {
         <p className="text-sm text-white/70">In Spotify Wrapped, open your Audio Twin story and screenshot these 3 screens. We only extract your music data — screenshots are never stored.</p>
         {SLOTS.map((s, i) => (
           <div key={s.label} className="flex items-center gap-3 rounded-lg bg-card p-4 hover:bg-hover">
-            <label className="flex flex-1 cursor-pointer items-center gap-4">
+            <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-4">
               <span className={`grid h-12 w-12 shrink-0 place-items-center rounded-md text-xl ${files[i] ? "bg-sp text-black" : "bg-hover"}`}>{files[i] ? "✓" : i + 1}</span>
-              <span className="flex-1"><b className="block">{s.label}</b><span className="text-xs text-white/60">{files[i]?.name ?? "Tap to choose image"}</span></span>
+              <span className="min-w-0 flex-1"><b className="block">{s.label}</b><span className="block truncate text-xs text-white/60">{files[i]?.name ?? "Tap to choose image"}</span></span>
               <input type="file" accept="image/*" hidden onChange={(e) => setFiles(files.map((f, j) => (j === i ? e.target.files?.[0] ?? null : f)))} />
             </label>
             <button
               type="button"
               aria-label={`See example for ${s.label}`}
               title="See sample screenshot"
-              onClick={() => setSample(s)}
-              className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-white/25 text-xs font-bold text-white/80 transition hover:border-sp hover:text-sp"
+              onClick={(e) => { e.preventDefault(); e.stopPropagation(); setSample(s); }}
+              className="grid h-10 w-10 shrink-0 touch-manipulation select-none place-items-center rounded-full border border-white/25 text-sm font-bold text-white/80 transition active:scale-95 hover:border-sp hover:text-sp"
             >
               i
             </button>
           </div>
         ))}
-        {sample && (
-          <div
-            className="fixed inset-0 z-50 grid place-items-center bg-black/80 p-4 backdrop-blur-sm"
-            onClick={() => setSample(null)}
-          >
-            <div
-              className="w-full max-w-sm space-y-3 rounded-2xl bg-card p-4 ring-1 ring-white/10"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <div className="flex items-center justify-between gap-2">
-                <p className="text-sm font-bold">{sample.label}</p>
-                <button
-                  type="button"
-                  aria-label="Close sample"
-                  onClick={() => setSample(null)}
-                  className="grid h-7 w-7 place-items-center rounded-full bg-hover text-xs text-white/80 hover:text-white"
-                >
-                  ✕
-                </button>
-              </div>
-              <img src={sample.sample} alt={`Sample screenshot for ${sample.label}`} className="mx-auto max-h-[70vh] w-auto rounded-lg object-contain" />
-              <p className="text-center text-xs text-white/50">Example Spotify Wrapped Audio Twin screen</p>
-            </div>
-          </div>
-        )}
         {err && <p className="text-sm text-red-400">{err}</p>}
         <div className="flex gap-3">
           <button className="btn" disabled={busy || !files.some(Boolean)} onClick={analyze}>{busy ? "Reading your screenshots…" : "Continue"}</button>
@@ -159,6 +135,33 @@ export default function Home() {
         {err && <p className="text-sm text-red-400">{err}</p>}
         <button className="btn w-full" disabled={busy || name.trim().length < 2} onClick={register}>{busy ? "Finding your twin…" : "Meet my twin"}</button>
       </>)}
-    </motion.div>
+      </motion.div>
+
+      {sample && (
+        <div
+          className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-black/80 p-4 backdrop-blur-sm"
+          onClick={() => setSample(null)}
+        >
+          <div
+            className="w-full max-w-sm space-y-3 rounded-2xl bg-card p-4 ring-1 ring-white/10"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-sm font-bold">{sample.label}</p>
+              <button
+                type="button"
+                aria-label="Close sample"
+                onClick={() => setSample(null)}
+                className="grid h-9 w-9 touch-manipulation place-items-center rounded-full bg-hover text-sm text-white/80 hover:text-white"
+              >
+                ✕
+              </button>
+            </div>
+            <img src={sample.sample} alt={`Sample screenshot for ${sample.label}`} className="mx-auto max-h-[70dvh] w-auto rounded-lg object-contain" />
+            <p className="text-center text-xs text-white/50">Example Spotify Wrapped Audio Twin screen</p>
+          </div>
+        </div>
+      )}
+    </>
   );
 }
